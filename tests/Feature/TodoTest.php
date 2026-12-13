@@ -43,6 +43,53 @@ class TodoTest extends TestCase
             );
     }
 
+    public function test_users_can_filter_todos_by_priority(): void
+    {
+        $user = User::factory()->create();
+        $high = Todo::factory()->for($user)->create(['priority' => 'high']);
+        Todo::factory()->for($user)->create(['priority' => 'low']);
+
+        $this->actingAs($user)
+            ->get(route('todos.index', ['priority' => 'high']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('todos', 1)
+                ->where('todos.0.id', $high->id),
+            );
+    }
+
+    public function test_users_can_filter_todos_by_status(): void
+    {
+        $user = User::factory()->create();
+        $completed = Todo::factory()->for($user)->create(['completed' => true]);
+        Todo::factory()->for($user)->create(['completed' => false]);
+
+        $this->actingAs($user)
+            ->get(route('todos.index', ['status' => 'completed']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('todos', 1)
+                ->where('todos.0.id', $completed->id),
+            );
+    }
+
+    public function test_users_can_search_todos_by_title_or_body(): void
+    {
+        $user = User::factory()->create();
+        $titleMatch = Todo::factory()->for($user)->create(['title' => 'Buy groceries', 'body' => 'Nothing special', 'due_date' => null]);
+        $bodyMatch = Todo::factory()->for($user)->create(['title' => 'Unrelated', 'body' => 'Remember groceries list', 'due_date' => null]);
+        Todo::factory()->for($user)->create(['title' => 'Other', 'body' => 'Other', 'due_date' => null]);
+
+        $this->actingAs($user)
+            ->get(route('todos.index', ['search' => 'groceries']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('todos', 2)
+                ->where('todos.0.id', $bodyMatch->id)
+                ->where('todos.1.id', $titleMatch->id),
+            );
+    }
+
     public function test_users_can_create_a_todo(): void
     {
         $user = User::factory()->create();

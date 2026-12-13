@@ -6,11 +6,14 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
+const inDocker = process.env.VITE_USE_POLLING === 'true';
+
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.ts'],
             refresh: true,
+            detectTls: inDocker ? false : true,
             fonts: [
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600],
@@ -32,13 +35,15 @@ export default defineConfig({
         }),
     ]),
     server: {
-        host: '0.0.0.0',
         port: 5173,
         strictPort: true,
-        origin: 'http://localhost:5173',
-        hmr: {
-            host: 'localhost',
-        },
+        ...(inDocker
+            ? {
+                  host: '0.0.0.0',
+                  origin: 'http://localhost:5173',
+                  hmr: { host: 'localhost' },
+              }
+            : {}),
         watch: {
             usePolling: process.env.VITE_USE_POLLING === 'true',
             ignored: [

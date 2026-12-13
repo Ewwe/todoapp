@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Priority;
 use App\Http\Requests\TodoRequest;
 use App\Models\Todo;
 use App\Models\User;
@@ -23,12 +24,30 @@ class TodoController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 403);
 
+        $priority = Priority::tryFrom((string) $request->string('priority'));
+        $status = $request->string('status')->toString();
+        $search = trim((string) $request->string('search'));
+
+        $todos = $user->todos()
+            ->when($priority, fn ($query) => $query->where('priority', $priority))
+            ->when($status === 'completed', fn ($query) => $query->where('completed', true))
+            ->when($status === 'incomplete', fn ($query) => $query->where('completed', false))
+            ->when($search !== '', fn ($query) => $query->where(
+                fn ($query) => $query->where('title', 'like', "%{$search}%")
+                    ->orWhere('body', 'like', "%{$search}%"),
+            ))
+            ->orderBy('completed')
+            ->orderBy('due_date')
+            ->latest('id')
+            ->get();
+
         return Inertia::render('todos/Index', [
-            'todos' => $user->todos()
-                ->orderBy('completed')
-                ->orderBy('due_date')
-                ->latest('id')
-                ->get(),
+            'todos' => $todos,
+            'filters' => [
+                'priority' => $priority?->value,
+                'status' => in_array($status, ['completed', 'incomplete'], true) ? $status : null,
+                'search' => $search !== '' ? $search : null,
+            ],
         ]);
     }
 
