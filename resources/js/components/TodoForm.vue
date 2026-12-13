@@ -37,20 +37,22 @@ const props = withDefaults(
     },
 );
 
+const emit = defineEmits<{ success: [] }>();
+
 const formKey = ref(0);
 const body = ref(props.todo?.body ?? '');
 const priority = ref<TodoPriority>(props.todo?.priority ?? 'medium');
 const completed = ref(props.todo?.completed ?? false);
 
-function clearAfterSuccess(): void {
-    if (!props.resetOnSuccess) {
-        return;
+function handleSuccess(): void {
+    if (props.resetOnSuccess) {
+        body.value = '';
+        priority.value = 'medium';
+        completed.value = false;
+        formKey.value += 1;
     }
 
-    body.value = '';
-    priority.value = 'medium';
-    completed.value = false;
-    formKey.value += 1;
+    emit('success');
 }
 </script>
 
@@ -59,7 +61,7 @@ function clearAfterSuccess(): void {
         :key="formKey"
         v-bind="form"
         class="space-y-4"
-        :on-success="clearAfterSuccess"
+        :on-success="handleSuccess"
         v-slot="{ errors, processing }"
     >
         <div class="grid gap-2">
@@ -82,7 +84,7 @@ function clearAfterSuccess(): void {
                 name="body"
                 rows="4"
                 placeholder="Details"
-                class="border-input w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                class="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
             />
             <InputError :message="errors.body" />
         </div>
@@ -95,7 +97,7 @@ function clearAfterSuccess(): void {
                     v-model="priority"
                     name="priority"
                     required
-                    class="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                     <option
                         v-for="option in priorities"

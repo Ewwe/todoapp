@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form, Head, Link, router } from '@inertiajs/vue3';
+import { Form, Head, router } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import TodoController from '@/actions/App/Http/Controllers/TodoController';
 import Heading from '@/components/Heading.vue';
@@ -32,6 +32,7 @@ defineOptions({
 });
 
 type TodoStatus = 'completed' | 'incomplete';
+type TodoView = 'list' | 'kanban';
 
 const props = defineProps<{
     todos: TodoItem[];
@@ -52,6 +53,14 @@ const statusOptions: { value: TodoStatus; label: string }[] = [
     { value: 'incomplete', label: 'Incomplete' },
     { value: 'completed', label: 'Completed' },
 ];
+
+const kanbanPriorities: TodoPriority[] = ['high', 'medium', 'low'];
+
+const view = ref<TodoView>(
+    (localStorage.getItem('todos-view') as TodoView | null) ?? 'list',
+);
+
+watch(view, (value) => localStorage.setItem('todos-view', value));
 
 const filters = reactive({
     priority: props.filters.priority ?? '',
@@ -91,6 +100,15 @@ watch(
 
 const hasActiveFilters = computed(() =>
     Boolean(filters.priority || filters.status || filters.search),
+);
+
+const kanbanColumns = computed(() =>
+    kanbanPriorities.map((priority) => ({
+        priority,
+        label: priorityOptions.find((option) => option.value === priority)
+            ?.label,
+        todos: props.todos.filter((todo) => todo.priority === priority),
+    })),
 );
 
 const priorityVariant = (priority: TodoItem['priority']) => {
@@ -133,6 +151,24 @@ const isPreviewOpen = computed({
 function openPreview(todo: TodoItem): void {
     previewTodo.value = todo;
 }
+
+const editingTodo = ref<TodoItem | null>(null);
+
+const isEditOpen = computed({
+    get: () => editingTodo.value !== null,
+    set: (open: boolean) => {
+        if (!open) {
+            editingTodo.value = null;
+        }
+    },
+});
+
+function openEdit(todo: TodoItem): void {
+    previewTodo.value = null;
+    editingTodo.value = todo;
+}
+
+const isCreateOpen = ref(false);
 </script>
 
 <template>
@@ -146,14 +182,32 @@ function openPreview(todo: TodoItem): void {
             description="Tasks that belong to your account."
         />
 
-        <section class="rounded-xl border p-4">
-            <h2 class="mb-4 text-base font-medium">New todo</h2>
-            <TodoForm
-                :form="TodoController.store.form()"
-                submit-label="Add todo"
-                reset-on-success
-            />
-        </section>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1 rounded-md border p-1">
+                <Button
+                    :variant="view === 'list' ? 'default' : 'ghost'"
+                    size="sm"
+                    type="button"
+                    data-test="todo-view-list"
+                    @click="view = 'list'"
+                >
+                    List
+                </Button>
+                <Button
+                    :variant="view === 'kanban' ? 'default' : 'ghost'"
+                    size="sm"
+                    type="button"
+                    data-test="todo-view-kanban"
+                    @click="view = 'kanban'"
+                >
+                    Kanban
+                </Button>
+            </div>
+
+            <Button data-test="todo-create-open" @click="isCreateOpen = true">
+                New todo
+            </Button>
+        </div>
 
         <section class="rounded-xl border p-4">
             <h2 class="mb-4 text-base font-medium">Filter</h2>
@@ -220,15 +274,15 @@ function openPreview(todo: TodoItem): void {
             </div>
         </section>
 
-        <section class="space-y-3">
-            <p v-if="todos.length === 0" class="text-sm text-muted-foreground">
-                {{
-                    hasActiveFilters
-                        ? 'No todos match your filters.'
-                        : 'No todos yet.'
-                }}
-            </p>
+        <p v-if="todos.length === 0" class="text-sm text-muted-foreground">
+            {{
+                hasActiveFilters
+                    ? 'No todos match your filters.'
+                    : 'No todos yet.'
+            }}
+        </p>
 
+        <section v-else-if="view === 'list'" class="space-y-3">
             <article
                 v-for="todo in todos"
                 :key="todo.id"
@@ -278,13 +332,13 @@ function openPreview(todo: TodoItem): void {
                     >
                         {{ todo.completed ? 'Mark incomplete' : 'Complete' }}
                     </Button>
-                    <Button variant="outline" size="sm" as-child>
-                        <Link
-                            :href="TodoController.edit(todo.id)"
-                            :data-test="`todo-edit-${todo.id}`"
-                        >
-                            Edit
-                        </Link>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        :data-test="`todo-edit-${todo.id}`"
+                        @click="openEdit(todo)"
+                    >
+                        Edit
                     </Button>
                     <Form v-bind="TodoController.destroy.form(todo.id)">
                         <Button
@@ -298,6 +352,95 @@ function openPreview(todo: TodoItem): void {
                     </Form>
                 </div>
             </article>
+        </section>
+
+        <section
+            v-else
+            class="grid gap-4 sm:grid-cols-3"
+            data-test="todo-kanban"
+        >
+            <div
+                v-for="column in kanbanColumns"
+                :key="column.priority"
+                class="flex flex-col gap-3 rounded-xl border bg-muted/30 p-3"
+            >
+                <h3
+                    class="flex items-center justify-between text-sm font-medium"
+                >
+                    {{ column.label }}
+                    <Badge variant="secondary">
+                        {{ column.todos.length }}
+                    </Badge>
+                </h3>
+
+                <p
+                    v-if="column.todos.length === 0"
+                    class="text-xs text-muted-foreground"
+                >
+                    Nothing here.
+                </p>
+
+                <article
+                    v-for="todo in column.todos"
+                    :key="todo.id"
+                    class="space-y-2 rounded-lg border bg-background p-3"
+                    :class="todo.completed ? 'opacity-70' : ''"
+                >
+                    <div class="space-y-1">
+                        <h4
+                            class="text-sm font-medium"
+                            :class="todo.completed ? 'line-through' : ''"
+                        >
+                            {{ todo.title }}
+                        </h4>
+                        <span
+                            v-if="todo.due_date"
+                            class="text-xs text-muted-foreground"
+                        >
+                            Due {{ todo.due_date }}
+                        </span>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            :data-test="`todo-preview-${todo.id}`"
+                            @click="openPreview(todo)"
+                        >
+                            Preview
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            :data-test="`todo-toggle-${todo.id}`"
+                            @click="toggleCompleted(todo)"
+                        >
+                            {{
+                                todo.completed ? 'Mark incomplete' : 'Complete'
+                            }}
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            :data-test="`todo-edit-${todo.id}`"
+                            @click="openEdit(todo)"
+                        >
+                            Edit
+                        </Button>
+                        <Form v-bind="TodoController.destroy.form(todo.id)">
+                            <Button
+                                type="submit"
+                                variant="destructive"
+                                size="sm"
+                                :data-test="`todo-delete-${todo.id}`"
+                            >
+                                Delete
+                            </Button>
+                        </Form>
+                    </div>
+                </article>
+            </div>
         </section>
 
         <Sheet v-model:open="isPreviewOpen">
@@ -348,12 +491,48 @@ function openPreview(todo: TodoItem): void {
                                 : 'Complete'
                         }}
                     </Button>
-                    <Button as-child>
-                        <Link :href="TodoController.edit(previewTodo.id)">
-                            Edit
-                        </Link>
+                    <Button
+                        :data-test="`todo-preview-edit-${previewTodo.id}`"
+                        @click="openEdit(previewTodo)"
+                    >
+                        Edit
                     </Button>
                 </SheetFooter>
+            </SheetContent>
+        </Sheet>
+
+        <Sheet v-model:open="isCreateOpen">
+            <SheetContent side="right" class="flex flex-col sm:max-w-lg">
+                <SheetHeader>
+                    <SheetTitle>New todo</SheetTitle>
+                </SheetHeader>
+
+                <div class="flex-1 overflow-y-auto px-4">
+                    <TodoForm
+                        :form="TodoController.store.form()"
+                        submit-label="Add todo"
+                        reset-on-success
+                        @success="isCreateOpen = false"
+                    />
+                </div>
+            </SheetContent>
+        </Sheet>
+
+        <Sheet v-model:open="isEditOpen">
+            <SheetContent side="right" class="flex flex-col sm:max-w-lg">
+                <SheetHeader>
+                    <SheetTitle>Edit todo</SheetTitle>
+                </SheetHeader>
+
+                <div v-if="editingTodo" class="flex-1 overflow-y-auto px-4">
+                    <TodoForm
+                        :key="editingTodo.id"
+                        :form="TodoController.update.form(editingTodo.id)"
+                        :todo="editingTodo"
+                        submit-label="Save changes"
+                        @success="isEditOpen = false"
+                    />
+                </div>
             </SheetContent>
         </Sheet>
     </div>
