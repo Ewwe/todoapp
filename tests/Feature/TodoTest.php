@@ -43,6 +43,26 @@ class TodoTest extends TestCase
             );
     }
 
+    public function test_index_includes_todo_stats(): void
+    {
+        $user = User::factory()->create();
+        Todo::factory()->for($user)->create(['completed' => false, 'due_date' => null]);
+        Todo::factory()->for($user)->create(['completed' => false, 'due_date' => now()->subDay()]);
+        Todo::factory()->for($user)->create(['completed' => false, 'due_date' => now()->addDay()]);
+        Todo::factory()->for($user)->create(['completed' => true, 'due_date' => now()->subDay()]);
+        Todo::factory()->create(['completed' => false, 'due_date' => now()->subDay()]);
+
+        $this->actingAs($user)
+            ->get(route('todos.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('stats.total', 4)
+                ->where('stats.active', 3)
+                ->where('stats.completed', 1)
+                ->where('stats.overdue', 1),
+            );
+    }
+
     public function test_users_can_filter_todos_by_priority(): void
     {
         $user = User::factory()->create();

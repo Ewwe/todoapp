@@ -46,6 +46,19 @@ class TodoController extends Controller
             ->latest('id')
             ->get();
 
+        $today = now()->toDateString();
+
+        $stats = [
+            'total' => $user->todos()->count(),
+            'active' => $user->todos()->where('completed', false)->count(),
+            'completed' => $user->todos()->where('completed', true)->count(),
+            'overdue' => $user->todos()
+                ->where('completed', false)
+                ->whereNotNull('due_date')
+                ->whereDate('due_date', '<', $today)
+                ->count(),
+        ];
+
         return Inertia::render('todos/Index', [
             'todos' => $todos,
             'filters' => [
@@ -53,6 +66,7 @@ class TodoController extends Controller
                 'status' => in_array($status, ['completed', 'incomplete'], true) ? $status : null,
                 'search' => $search !== '' ? $search : null,
             ],
+            'stats' => $stats,
         ]);
     }
 

@@ -36,6 +36,13 @@ defineOptions({
 type TodoStatus = 'completed' | 'incomplete';
 type TodoView = 'list' | 'kanban';
 
+type TodoStats = {
+    total: number;
+    active: number;
+    completed: number;
+    overdue: number;
+};
+
 const props = defineProps<{
     todos: TodoItem[];
     filters: {
@@ -43,7 +50,15 @@ const props = defineProps<{
         status: TodoStatus | null;
         search: string | null;
     };
+    stats: TodoStats;
 }>();
+
+const statTiles = computed(() => [
+    { key: 'total', label: 'Total', value: props.stats.total },
+    { key: 'active', label: 'Active', value: props.stats.active },
+    { key: 'completed', label: 'Completed', value: props.stats.completed },
+    { key: 'overdue', label: 'Overdue', value: props.stats.overdue },
+]);
 
 const priorityOptions: { value: TodoPriority; label: string }[] = [
     { value: 'low', label: 'Low' },
@@ -196,6 +211,27 @@ const isCreateOpen = ref(false);
             title="Todos"
             description="Tasks that belong to your account."
         />
+
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div
+                v-for="tile in statTiles"
+                :key="tile.key"
+                class="rounded-xl border p-4"
+                :data-test="`todo-stat-${tile.key}`"
+            >
+                <p class="text-sm text-muted-foreground">{{ tile.label }}</p>
+                <p
+                    class="text-2xl font-semibold"
+                    :class="
+                        tile.key === 'overdue' && tile.value > 0
+                            ? 'text-destructive'
+                            : ''
+                    "
+                >
+                    {{ tile.value }}
+                </p>
+            </div>
+        </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1 rounded-md border p-1">
