@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { Form, Head, router } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
 import TodoController from '@/actions/App/Http/Controllers/TodoController';
 import Heading from '@/components/Heading.vue';
+import TodoActions from '@/components/TodoActions.vue';
 import TodoForm, {
     type TodoItem,
     type TodoPriority,
@@ -133,39 +135,52 @@ function toggleCompleted(todo: TodoItem): void {
             due_date: todo.due_date,
             completed: !todo.completed,
         },
-        { preserveScroll: true, preserveState: true },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onError: () =>
+                toast.error("Couldn't update this todo. Please try again."),
+        },
     );
 }
 
-const previewTodo = ref<TodoItem | null>(null);
+const previewTodoId = ref<number | null>(null);
+
+const previewTodo = computed(
+    () => props.todos.find((todo) => todo.id === previewTodoId.value) ?? null,
+);
 
 const isPreviewOpen = computed({
     get: () => previewTodo.value !== null,
     set: (open: boolean) => {
         if (!open) {
-            previewTodo.value = null;
+            previewTodoId.value = null;
         }
     },
 });
 
 function openPreview(todo: TodoItem): void {
-    previewTodo.value = todo;
+    previewTodoId.value = todo.id;
 }
 
-const editingTodo = ref<TodoItem | null>(null);
+const editingTodoId = ref<number | null>(null);
+
+const editingTodo = computed(
+    () => props.todos.find((todo) => todo.id === editingTodoId.value) ?? null,
+);
 
 const isEditOpen = computed({
     get: () => editingTodo.value !== null,
     set: (open: boolean) => {
         if (!open) {
-            editingTodo.value = null;
+            editingTodoId.value = null;
         }
     },
 });
 
 function openEdit(todo: TodoItem): void {
-    previewTodo.value = null;
-    editingTodo.value = todo;
+    previewTodoId.value = null;
+    editingTodoId.value = todo.id;
 }
 
 const isCreateOpen = ref(false);
@@ -316,40 +331,12 @@ const isCreateOpen = ref(false);
                 </div>
 
                 <div class="flex shrink-0 flex-wrap gap-2">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        :data-test="`todo-preview-${todo.id}`"
-                        @click="openPreview(todo)"
-                    >
-                        Preview
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        :data-test="`todo-toggle-${todo.id}`"
-                        @click="toggleCompleted(todo)"
-                    >
-                        {{ todo.completed ? 'Mark incomplete' : 'Complete' }}
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        :data-test="`todo-edit-${todo.id}`"
-                        @click="openEdit(todo)"
-                    >
-                        Edit
-                    </Button>
-                    <Form v-bind="TodoController.destroy.form(todo.id)">
-                        <Button
-                            type="submit"
-                            variant="destructive"
-                            size="sm"
-                            :data-test="`todo-delete-${todo.id}`"
-                        >
-                            Delete
-                        </Button>
-                    </Form>
+                    <TodoActions
+                        :todo="todo"
+                        @preview="openPreview"
+                        @toggle="toggleCompleted"
+                        @edit="openEdit"
+                    />
                 </div>
             </article>
         </section>
@@ -401,44 +388,12 @@ const isCreateOpen = ref(false);
                         </span>
                     </div>
 
-                    <div class="flex flex-wrap gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            :data-test="`todo-preview-${todo.id}`"
-                            @click="openPreview(todo)"
-                        >
-                            Preview
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            :data-test="`todo-toggle-${todo.id}`"
-                            @click="toggleCompleted(todo)"
-                        >
-                            {{
-                                todo.completed ? 'Mark incomplete' : 'Complete'
-                            }}
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            :data-test="`todo-edit-${todo.id}`"
-                            @click="openEdit(todo)"
-                        >
-                            Edit
-                        </Button>
-                        <Form v-bind="TodoController.destroy.form(todo.id)">
-                            <Button
-                                type="submit"
-                                variant="destructive"
-                                size="sm"
-                                :data-test="`todo-delete-${todo.id}`"
-                            >
-                                Delete
-                            </Button>
-                        </Form>
-                    </div>
+                    <TodoActions
+                        :todo="todo"
+                        @preview="openPreview"
+                        @toggle="toggleCompleted"
+                        @edit="openEdit"
+                    />
                 </article>
             </div>
         </section>

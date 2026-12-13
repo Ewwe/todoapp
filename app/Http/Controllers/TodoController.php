@@ -32,10 +32,15 @@ class TodoController extends Controller
             ->when($priority, fn ($query) => $query->where('priority', $priority))
             ->when($status === 'completed', fn ($query) => $query->where('completed', true))
             ->when($status === 'incomplete', fn ($query) => $query->where('completed', false))
-            ->when($search !== '', fn ($query) => $query->where(
-                fn ($query) => $query->where('title', 'like', "%{$search}%")
-                    ->orWhere('body', 'like', "%{$search}%"),
-            ))
+            ->when($search !== '', function ($query) use ($search) {
+                $likeSearch = '%'.addcslashes($search, '\\%_').'%';
+
+                $query->where(
+                    fn ($query) => $query
+                        ->whereRaw("title LIKE ? ESCAPE '\\'", [$likeSearch])
+                        ->orWhereRaw("body LIKE ? ESCAPE '\\'", [$likeSearch]),
+                );
+            })
             ->orderBy('completed')
             ->orderBy('due_date')
             ->latest('id')

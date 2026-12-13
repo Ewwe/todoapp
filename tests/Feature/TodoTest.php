@@ -90,6 +90,29 @@ class TodoTest extends TestCase
             );
     }
 
+    public function test_search_treats_percent_and_underscore_as_literal_characters(): void
+    {
+        $user = User::factory()->create();
+        $literalMatch = Todo::factory()->for($user)->create(['title' => '50% off_sale', 'body' => null, 'due_date' => null]);
+        Todo::factory()->for($user)->create(['title' => 'Unrelated todo', 'body' => null, 'due_date' => null]);
+
+        $this->actingAs($user)
+            ->get(route('todos.index', ['search' => '%']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('todos', 1)
+                ->where('todos.0.id', $literalMatch->id),
+            );
+
+        $this->actingAs($user)
+            ->get(route('todos.index', ['search' => '_sale']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('todos', 1)
+                ->where('todos.0.id', $literalMatch->id),
+            );
+    }
+
     public function test_users_can_create_a_todo(): void
     {
         $user = User::factory()->create();
