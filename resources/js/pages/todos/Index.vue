@@ -140,6 +140,14 @@ const priorityVariant = (priority: TodoItem['priority']) => {
     return 'default';
 };
 
+function isOverdue(todo: TodoItem): boolean {
+    if (!todo.due_date || todo.completed) {
+        return false;
+    }
+
+    return todo.due_date < new Date().toISOString().slice(0, 10);
+}
+
 function toggleCompleted(todo: TodoItem): void {
     router.put(
         TodoController.update.url(todo.id),
@@ -351,9 +359,17 @@ const isCreateOpen = ref(false);
                         <Badge :variant="priorityVariant(todo.priority)">
                             {{ todo.priority }}
                         </Badge>
+                        <Badge v-if="isOverdue(todo)" variant="destructive">
+                            Overdue
+                        </Badge>
                         <span
                             v-if="todo.due_date"
-                            class="text-xs text-muted-foreground"
+                            class="text-xs"
+                            :class="
+                                isOverdue(todo)
+                                    ? 'font-medium text-destructive'
+                                    : 'text-muted-foreground'
+                            "
                         >
                             Due {{ todo.due_date }}
                         </span>
@@ -418,9 +434,15 @@ const isCreateOpen = ref(false);
                         </h4>
                         <span
                             v-if="todo.due_date"
-                            class="text-xs text-muted-foreground"
+                            class="text-xs"
+                            :class="
+                                isOverdue(todo)
+                                    ? 'font-medium text-destructive'
+                                    : 'text-muted-foreground'
+                            "
                         >
-                            Due {{ todo.due_date }}
+                            {{ isOverdue(todo) ? 'Overdue since' : 'Due' }}
+                            {{ todo.due_date }}
                         </span>
                     </div>
 
@@ -450,9 +472,17 @@ const isCreateOpen = ref(false);
                     <span class="text-xs text-muted-foreground">
                         {{ previewTodo.completed ? 'Completed' : 'Incomplete' }}
                     </span>
+                    <Badge v-if="isOverdue(previewTodo)" variant="destructive">
+                        Overdue
+                    </Badge>
                     <span
                         v-if="previewTodo.due_date"
-                        class="text-xs text-muted-foreground"
+                        class="text-xs"
+                        :class="
+                            isOverdue(previewTodo)
+                                ? 'font-medium text-destructive'
+                                : 'text-muted-foreground'
+                        "
                     >
                         Due {{ previewTodo.due_date }}
                     </span>

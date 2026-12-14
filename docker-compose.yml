@@ -1,36 +1,50 @@
 services:
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    ports:
-      - "8000:8000"
-    volumes:
-      - .:/var/www/html
-    env_file:
-      - .env
-    environment:
-      DB_CONNECTION: sqlite
-      MAIL_MAILER: smtp
-      MAIL_HOST: mailpit
-      MAIL_PORT: 1025
-    depends_on:
-      - mailpit
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        ports:
+            - '8000:8000'
+        volumes:
+            - .:/var/www/html
+            - /var/www/html/node_modules
+        env_file:
+            - .env
+        environment:
+            DB_CONNECTION: pgsql
+            DB_HOST: db
+            DB_PORT: 5432
+            DB_DATABASE: todoapp
+            DB_USERNAME: todoapp
+            DB_PASSWORD: todoapp
+            MAIL_MAILER: smtp
+            MAIL_HOST: mailpit
+            MAIL_PORT: 1025
+        depends_on:
+            db:
+                condition: service_healthy
+            mailpit:
+                condition: service_started
 
-  vite:
-    image: node:24-bookworm
-    working_dir: /var/www/html
-    volumes:
-      - .:/var/www/html
-      - /var/www/html/node_modules
-    ports:
-      - "5173:5173"
-    environment:
-      VITE_USE_POLLING: "true"
-    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
+    db:
+        image: postgres:17-alpine
+        environment:
+            POSTGRES_DB: todoapp
+            POSTGRES_USER: todoapp
+            POSTGRES_PASSWORD: todoapp
+        volumes:
+            - pgdata:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U todoapp -d todoapp']
+            interval: 5s
+            timeout: 5s
+            retries: 10
 
-  mailpit:
-    image: axllent/mailpit:latest
-    ports:
-      - "1025:1025"
-      - "8025:8025"
+    mailpit:
+        image: axllent/mailpit:latest
+        ports:
+            - '1025:1025'
+            - '8025:8025'
+
+volumes:
+    pgdata:

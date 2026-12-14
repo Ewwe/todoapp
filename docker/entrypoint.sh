@@ -16,8 +16,14 @@ if [ ! -f vendor/autoload.php ]; then
 fi
 
 mkdir -p database storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
-touch database/database.sqlite
 
 php artisan migrate --force --no-interaction
+
+# Remove a stale dev-server marker from a host-side `pnpm run dev` run, so the
+# app always serves the build below instead of trying to reach :5173.
+rm -f public/hot
+
+pnpm install --frozen-lockfile
+pnpm run build
 
 exec php artisan serve --host=0.0.0.0 --port=8000

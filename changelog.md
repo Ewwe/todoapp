@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-14
+
+- Úkoly po termínu jsou v seznamu, kanbanu i náhledu vizuálně odlišené (červený štítek "Overdue" a zvýrazněný termín).
+- Přechod z npm na pnpm (`pnpm-lock.yaml`, `engines`/`packageManager` v `package.json`, Docker Compose `vite` služba).
+- Databáze v Dockeru běží jako samostatná PostgreSQL služba (`db`) s volume a healthcheckem, místo sdíleného SQLite souboru v app kontejneru.
+- Vlastní Inertia stránka pro 403/404/419/429/500/503 v produkčním prostředí, aby se neleakoval stack trace (`bootstrap/app.php`, `resources/js/pages/Error.vue`).
+
 ## 2026-12-13
 
 - Počáteční Laravel 13 projekt s Inertia (Vue 3), Fortify autentizací a SQLite.
